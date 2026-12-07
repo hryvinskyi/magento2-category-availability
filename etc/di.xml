@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <preference for="Hryvinskyi\CategoryAvailability\Api\CategoryAvailabilityInterface"
+                type="Hryvinskyi\CategoryAvailability\Model\CategoryAvailability"/>
+    <preference for="Hryvinskyi\CategoryAvailability\Api\Data\AvailabilityInterface"
+                type="Hryvinskyi\CategoryAvailability\Model\Data\Availability"/>
+    <preference for="Hryvinskyi\CategoryAvailability\Api\Data\AvailabilityChangeInterface"
+                type="Hryvinskyi\CategoryAvailability\Model\Data\AvailabilityChange"/>
+    <preference for="Hryvinskyi\CategoryAvailability\Model\Data\AvailabilityFactoryInterface"
+                type="Hryvinskyi\CategoryAvailability\Model\Data\AvailabilityFactoryAdapter"/>
+    <preference for="Hryvinskyi\CategoryAvailability\Api\AvailabilityRefreshInterface"
+                type="Hryvinskyi\CategoryAvailability\Model\Refresh\AvailabilityRefresh"/>
+
+    <!-- Every module that listens to changes adds an item to the listeners argument of the pool -->
+    <type name="Hryvinskyi\CategoryAvailability\Model\Refresh\AvailabilityRefresh">
+        <arguments>
+            <argument name="listeners" xsi:type="object">Hryvinskyi\CategoryAvailability\Model\ChangeListenerPool</argument>
+        </arguments>
+    </type>
+
+    <type name="Hryvinskyi\CategoryAvailability\Console\Command\RefreshCommand">
+        <arguments>
+            <argument name="refresh" xsi:type="object">Hryvinskyi\CategoryAvailability\Api\AvailabilityRefreshInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="hryvinskyi_category_availability_refresh" xsi:type="object">Hryvinskyi\CategoryAvailability\Console\Command\RefreshCommand</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="hryvinskyi_category_availability" resource="default" engine="innodb"
+           comment="Products each category lists in a store view, and how many of them are in stock">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" identity="false"
+                comment="Store view the counts belong to"/>
+        <column xsi:type="int" name="category_id" unsigned="true" nullable="false" identity="false"
+                comment="Category the counts belong to"/>
+        <column xsi:type="int" name="listed_count" unsigned="true" nullable="false" identity="false" default="0"
+                comment="Products the category lists in the store view"/>
+        <column xsi:type="int" name="in_stock_count" unsigned="true" nullable="false" identity="false" default="0"
+                comment="Listed products that are in stock"/>
+        <column xsi:type="smallint" name="branch_has_stock" unsigned="true" nullable="false" identity="false"
+                default="0" comment="1 when the category, or a category below it, has a product in stock"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/>
+            <column name="category_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_CATEGORY_AVAILABILITY_STORE_ID_STORE_STORE_ID"
+                    table="hryvinskyi_category_availability" column="store_id"
+                    referenceTable="store" referenceColumn="store_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_CTGR_AVAILABILITY_CTGR_ID_CAT_CTGR_ENTT_ENTT_ID"
+                    table="hryvinskyi_category_availability" column="category_id"
+                    referenceTable="catalog_category_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="HRYVINSKYI_CATEGORY_AVAILABILITY_CATEGORY_ID" indexType="btree">
+            <column name="category_id"/>
+        </index>
+    </table>
+
+    <table name="hryvinskyi_category_availability_pending" resource="default" engine="innodb"
+           comment="Categories and products whose availability has to be counted again">
+        <column xsi:type="varchar" name="kind" nullable="false" length="16"
+                comment="What the entry names: category, product or all"/>
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="false" default="0"
+                comment="Category or product ID; 0 for all"/>
+        <column xsi:type="int" name="mark" unsigned="true" nullable="false" identity="false" default="1"
+                comment="Raised by every queueing of the entry, so a run removes only the entries it has read"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="kind"/>
+            <column name="entity_id"/>
+        </constraint>
+    </table>
+</schema>

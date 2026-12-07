@@ -1,0 +1,29 @@
+{
+    "hryvinskyi_category_availability": {
+        "column": {
+            "store_id": true,
+            "category_id": true,
+            "listed_count": true,
+            "in_stock_count": true,
+            "branch_has_stock": true
+        },
+        "index": {
+            "HRYVINSKYI_CATEGORY_AVAILABILITY_CATEGORY_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "HRYVINSKYI_CATEGORY_AVAILABILITY_STORE_ID_STORE_STORE_ID": true,
+            "HRYVINSKYI_CTGR_AVAILABILITY_CTGR_ID_CAT_CTGR_ENTT_ENTT_ID": true
+        }
+    },
+    "hryvinskyi_category_availability_pending": {
+        "column": {
+            "kind": true,
+            "entity_id": true,
+            "mark": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    }
+}
