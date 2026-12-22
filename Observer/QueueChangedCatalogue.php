@@ -11,6 +11,7 @@ namespace Hryvinskyi\CategoryAvailability\Observer;
 
 use Hryvinskyi\CategoryAvailability\Model\Intake\CacheTagReader;
 use Hryvinskyi\CategoryAvailability\Model\Queue\PendingQueue;
+use Hryvinskyi\CategoryAvailability\Model\Queue\QueuedByRequest;
 use Magento\Framework\App\Cache\Tag\Resolver;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
@@ -22,7 +23,8 @@ use Psr\Log\LoggerInterface;
  * Runs inside the request, the save or the indexer that made the change, so it only queues: one statement for the
  * change, on the change's own connection, and nothing is counted here. The tags are read the way the page cache
  * reads them, so an object with a tag strategy of its own is read right; an event without an object is passed over.
- * A failure to queue is logged and never reaches the code that made the change.
+ * What was queued is also remembered for the length of the request, for a request that counts its own change. A
+ * failure to queue is logged and never reaches the code that made the change.
  */
 class QueueChangedCatalogue implements ObserverInterface
 {
@@ -30,12 +32,14 @@ class QueueChangedCatalogue implements ObserverInterface
      * @param Resolver $tags
      * @param CacheTagReader $reader
      * @param PendingQueue $queue
+     * @param QueuedByRequest $queued
      * @param LoggerInterface $logger
      */
     public function __construct(
         private readonly Resolver $tags,
         private readonly CacheTagReader $reader,
         private readonly PendingQueue $queue,
+        private readonly QueuedByRequest $queued,
         private readonly LoggerInterface $logger
     ) {
     }
@@ -51,7 +55,9 @@ class QueueChangedCatalogue implements ObserverInterface
         }
 
         try {
-            $this->queue->add($this->reader->entriesFor($this->tags->getTags($object)));
+            $entries = $this->reader->entriesFor($this->tags->getTags($object));
+            $this->queue->add($entries);
+            $this->queued->note($entries);
         } catch (\Throwable $exception) {
             $this->logger->error(
                 'A change of the catalogue could not be queued for a recount of category availability: '

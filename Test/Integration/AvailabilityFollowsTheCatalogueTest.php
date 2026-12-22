@@ -11,12 +11,16 @@ namespace Hryvinskyi\CategoryAvailability\Test\Integration;
 
 use Hryvinskyi\CategoryAvailability\Api\CategoryAvailabilityInterface;
 use Hryvinskyi\CategoryAvailability\Api\Data\ChangeKind;
+use Hryvinskyi\CategoryAvailability\Api\RequestRecountInterface;
 use Hryvinskyi\CategoryAvailability\Cron\RefreshQueued;
+use Hryvinskyi\CategoryAvailability\Model\Queue\PendingQueue;
+use Hryvinskyi\CategoryAvailability\Model\Queue\QueuedByRequest;
 use Hryvinskyi\CategoryAvailability\Model\Refresh\AvailabilityRefresh;
 use Hryvinskyi\CategoryAvailability\Setup\Patch\Data\QueueFirstCount;
 use Hryvinskyi\CategoryAvailability\Test\Integration\Fake\RecordingListener;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
 use Magento\Catalog\Test\Fixture\Product as ProductFixture;
 use Magento\Framework\App\ResourceConnection;
@@ -43,6 +47,8 @@ use PHPUnit\Framework\TestCase;
 #[DbIsolation(false)]
 class AvailabilityFollowsTheCatalogueTest extends TestCase
 {
+    private const INDEXES = ['cataloginventory_stock', 'catalog_category_product', 'catalog_product_category'];
+
     /**
      * @var RecordingListener the listener registered in the pool
      */
@@ -129,6 +135,41 @@ class AvailabilityFollowsTheCatalogueTest extends TestCase
     }
 
     #[
+        DataFixture(CategoryFixture::class, as: 'category'),
+        DataFixture(CategoryFixture::class, as: 'other'),
+        DataFixture(ProductFixture::class, ['category_ids' => ['$category.id$']], as: 'product'),
+    ]
+    public function testARequestCountsTheProductItDisabledBeforeAnyScheduleRunsAndLeavesWhatOthersQueued(): void
+    {
+        $this->reindex('category', 'other');
+        $this->runUntilNothingIsQueued();
+        $before = $this->availability($this->storeId(), 'category');
+        $queuedByOthers = [
+            ['kind' => 'all', 'entity_id' => 0],
+            ['kind' => 'category', 'entity_id' => $this->id('other')],
+        ];
+        $this->get(PendingQueue::class)->add($queuedByOthers);
+        $this->get(QueuedByRequest::class)->take();
+
+        $after = $this->whileIndexesWaitForTheirSchedule(function (): array {
+            $product = $this->productRepository()->get($this->sku('product'), true, 0, true);
+            $product->setStatus(Status::STATUS_DISABLED);
+            $this->productRepository()->save($product);
+            $this->get(RequestRecountInterface::class)->recount();
+
+            return [
+                'after' => $this->availability($this->storeId(), 'category'),
+                'still queued' => $this->queued(),
+            ];
+        });
+
+        self::assertSame(
+            ['before' => [1, 1], 'after' => [0, 0], 'still queued' => $queuedByOthers],
+            ['before' => $before, ...$after]
+        );
+    }
+
+    #[
         DataFixture(StoreFixture::class, as: 'secondStoreView'),
         DataFixture(CategoryFixture::class, as: 'category'),
         DataFixture(ProductFixture::class, ['category_ids' => ['$category.id$']], as: 'product'),
@@ -169,6 +210,33 @@ class AvailabilityFollowsTheCatalogueTest extends TestCase
         }
 
         self::assertContains(['kind' => 'all', 'entity_id' => 0], $queued);
+    }
+
+    /**
+     * Do something while the indexes the figures are counted from are updated by schedule, and no schedule runs
+     *
+     * @template T
+     * @param \Closure(): T $work
+     * @return T what the work returns
+     */
+    private function whileIndexesWaitForTheirSchedule(\Closure $work): mixed
+    {
+        $switched = [];
+        try {
+            foreach (self::INDEXES as $id) {
+                $indexer = $this->get(IndexerRegistry::class)->get($id);
+                if (!$indexer->isScheduled()) {
+                    $indexer->setScheduled(true);
+                    $switched[] = $indexer;
+                }
+            }
+
+            return $work();
+        } finally {
+            foreach ($switched as $indexer) {
+                $indexer->setScheduled(false);
+            }
+        }
     }
 
     /**

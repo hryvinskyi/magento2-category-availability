@@ -18,6 +18,20 @@
                 type="Hryvinskyi\CategoryAvailability\Model\Data\AvailabilityFactoryAdapter"/>
     <preference for="Hryvinskyi\CategoryAvailability\Api\AvailabilityRefreshInterface"
                 type="Hryvinskyi\CategoryAvailability\Model\Refresh\AvailabilityRefresh"/>
+    <preference for="Hryvinskyi\CategoryAvailability\Model\Refresh\NamedRefreshInterface"
+                type="Hryvinskyi\CategoryAvailability\Model\Refresh\AvailabilityRefresh"/>
+    <preference for="Hryvinskyi\CategoryAvailability\Api\RequestRecountInterface"
+                type="Hryvinskyi\CategoryAvailability\Model\Refresh\RequestRecount"/>
+
+    <!-- The platform's indexes the figures are counted from: the stock status and the category's products. -->
+    <type name="Hryvinskyi\CategoryAvailability\Model\Refresh\ScheduledIndexes">
+        <arguments>
+            <argument name="indexerIds" xsi:type="array">
+                <item name="stock" xsi:type="const">Magento\CatalogInventory\Model\Indexer\Stock\Processor::INDEXER_ID</item>
+                <item name="category_products" xsi:type="const">Magento\Catalog\Model\Indexer\Product\Category::INDEXER_ID</item>
+            </argument>
+        </arguments>
+    </type>
 
     <!-- Every module that listens to changes adds an item to the listeners argument of the pool -->
     <type name="Hryvinskyi\CategoryAvailability\Model\Refresh\AvailabilityRefresh">

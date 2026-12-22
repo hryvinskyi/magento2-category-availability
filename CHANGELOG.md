@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Run the queued and nightly counts in the dedicated `hryvinskyi_category_availability` cron group.
+- `RequestRecountInterface` counts what the request in progress queued, up to 100 products and 100 categories, without
+  waiting for the scheduled job. It first brings the stock index and the index of a product's categories up to date
+  for those products when they are updated by schedule.
+
+### Changed
+- A change whose cache tags name a category or a product beside the bare `cat_c` or `cat_p` queues that category or
+  product too, not only a count of everything.
+
 ## [1.0.0] - 2026-12-04
 
 ### Added

@@ -15,9 +15,10 @@ use Hryvinskyi\CategoryAvailability\Model\Queue\PendingQueue;
  * Reads the cache tags of a change in the catalogue as what has to be counted again
  *
  * A category's tag, and the tag of a category's products, name the category; a product's tag names the product; the
- * bare tag of all categories or of all products names everything. A tag of another kind, or whose id is not a
- * whole number, is ignored. More products than one queue statement holds are read as everything, which a run counts
- * with one query per store view.
+ * bare tag of all categories or of all products names everything, beside whatever the other tags name: the platform
+ * adds it to the tag of a category that is new, deleted, or shown in or taken out of the menu. A tag of another
+ * kind, or whose id is not a whole number, is ignored. More products than one queue statement holds are read as
+ * everything, which a run counts with one query per store view.
  */
 class CacheTagReader
 {
@@ -30,11 +31,11 @@ class CacheTagReader
      * What the tags of one change name
      *
      * @param array<array-key,mixed> $tags as the platform's tag resolver returns them
-     * @return list<array{kind:string,entity_id:int}> each entry once; one entry of everything when any tag names
-     *     everything
+     * @return list<array{kind:string,entity_id:int}> each entry once, the entry of everything first
      */
     public function entriesFor(array $tags): array
     {
+        $entries = [];
         $categories = [];
         $products = [];
         foreach ($tags as $tag) {
@@ -42,7 +43,8 @@ class CacheTagReader
                 continue;
             }
             if (($match['everything'] ?? '') !== '') {
-                return [$this->everything()];
+                $entries = [$this->everything()];
+                continue;
             }
             if (($match['productId'] ?? '') !== '') {
                 $products[(int) $match['productId']] = true;
@@ -54,7 +56,6 @@ class CacheTagReader
             return [$this->everything()];
         }
 
-        $entries = [];
         foreach (array_keys($categories) as $categoryId) {
             $entries[] = ['kind' => PendingQueue::CATEGORY, 'entity_id' => $categoryId];
         }

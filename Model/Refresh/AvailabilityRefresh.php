@@ -26,10 +26,11 @@ use Magento\Store\Model\StoreManagerInterface;
  * the count runs is counted by the next run. The listeners are told once per run, after the changes are stored, and
  * only when there is at least one.
  */
-class AvailabilityRefresh implements AvailabilityRefreshInterface
+class AvailabilityRefresh implements AvailabilityRefreshInterface, NamedRefreshInterface
 {
     private const LOCK = 'hryvinskyi_category_availability_refresh';
     private const WAIT_FOR_A_RUNNING_REFRESH = 600;
+    private const WAIT_FOR_NAMED_ENTRIES = 10;
 
     /**
      * @param PendingQueue $queue
@@ -77,15 +78,37 @@ class AvailabilityRefresh implements AvailabilityRefreshInterface
             return 0;
         }
         try {
-            $entries = $this->queue->read();
-            if ($entries === []) {
-                return 0;
-            }
-
-            return array_sum($this->count($entries, $this->categoriesNamedBy($entries)));
+            return $this->countEntries($this->queue->read());
         } finally {
             $this->locks->unlock(self::LOCK);
         }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function refreshNamed(array $named): int
+    {
+        if (!$this->locks->lock(self::LOCK, self::WAIT_FOR_NAMED_ENTRIES)) {
+            return 0;
+        }
+        try {
+            return $this->countEntries($this->queue->readNamed($named));
+        } finally {
+            $this->locks->unlock(self::LOCK);
+        }
+    }
+
+    /**
+     * Count what entries read from the queue ask for
+     *
+     * @param list<array{kind:string,entity_id:int,mark:int}> $entries
+     * @return int the number of changes stored
+     * @throws \Throwable when a store view cannot be counted
+     */
+    private function countEntries(array $entries): int
+    {
+        return $entries === [] ? 0 : array_sum($this->count($entries, $this->categoriesNamedBy($entries)));
     }
 
     /**

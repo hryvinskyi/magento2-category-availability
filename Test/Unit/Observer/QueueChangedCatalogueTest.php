@@ -11,6 +11,7 @@ namespace Hryvinskyi\CategoryAvailability\Test\Unit\Observer;
 
 use Hryvinskyi\CategoryAvailability\Model\Intake\CacheTagReader;
 use Hryvinskyi\CategoryAvailability\Model\Queue\PendingQueue;
+use Hryvinskyi\CategoryAvailability\Model\Queue\QueuedByRequest;
 use Hryvinskyi\CategoryAvailability\Observer\QueueChangedCatalogue;
 use Magento\Framework\App\Cache\Tag\Resolver;
 use Magento\Framework\DataObject;
@@ -34,6 +35,7 @@ class QueueChangedCatalogueTest extends TestCase
         $logger->expects(self::once())->method('error');
         $observer = new Observer(['event' => new Event(['object' => new DataObject()])]);
 
-        (new QueueChangedCatalogue($tags, new CacheTagReader(), $queue, $logger))->execute($observer);
+        (new QueueChangedCatalogue($tags, new CacheTagReader(), $queue, new QueuedByRequest(), $logger))
+            ->execute($observer);
     }
 }

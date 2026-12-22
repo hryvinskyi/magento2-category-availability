@@ -39,6 +39,10 @@ class CacheTagReaderTest extends TestCase
             'a product' => [['cat_p_7'], [['kind' => 'product', 'entity_id' => 7]]],
             'every category' => [['cat_c'], [['kind' => 'all', 'entity_id' => 0]]],
             'every product' => [['cat_p'], [['kind' => 'all', 'entity_id' => 0]]],
+            'every category, and one by its own tag' => [
+                ['cat_c_12', 'cat_c'],
+                [['kind' => 'all', 'entity_id' => 0], ['kind' => 'category', 'entity_id' => 12]],
+            ],
             'a tag of another kind' => [['cms_b_3'], []],
             'a malformed id' => [['cat_p_12x'], []],
             'as many products as one statement holds' => [

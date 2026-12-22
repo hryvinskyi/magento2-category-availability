@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\CategoryAvailability\Model\Queue;
 
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
 use Magento\Framework\DB\Sql\ExpressionFactory;
 
 /**
@@ -85,20 +86,26 @@ class PendingQueue
      */
     public function read(): array
     {
-        $connection = $this->resource->getConnection();
-        $select = $connection->select()->from(
-            $this->resource->getTableName(self::TABLE),
-            ['kind', 'entity_id', 'mark']
-        );
+        return $this->entries($this->queued());
+    }
 
+    /**
+     * Those of the entries named that are queued, with the mark each has now
+     *
+     * @param list<array{kind:string,entity_id:int}> $named
+     * @return list<array{kind:string,entity_id:int,mark:int}>
+     */
+    public function readNamed(array $named): array
+    {
+        $ids = [];
+        foreach ($named as $entry) {
+            $ids[$entry['kind']][] = $entry['entity_id'];
+        }
         $entries = [];
-        foreach ($connection->fetchAll($select) as $row) {
-            if (!is_array($row) || !is_string($row['kind'] ?? null)
-                || !is_numeric($row['entity_id'] ?? null) || !is_numeric($row['mark'] ?? null)
-            ) {
-                continue;
-            }
-            $entries[] = ['kind' => $row['kind'], 'entity_id' => (int) $row['entity_id'], 'mark' => (int) $row['mark']];
+        foreach ($ids as $kind => $entityIds) {
+            array_push($entries, ...$this->entries(
+                $this->queued()->where('kind = ?', $kind)->where('entity_id IN (?)', $entityIds)
+            ));
         }
 
         return $entries;
@@ -126,5 +133,39 @@ class PendingQueue
             }
             $connection->delete($table, implode(' OR ', $conditions));
         }
+    }
+
+    /**
+     * The select of what is queued
+     *
+     * @return Select
+     */
+    private function queued(): Select
+    {
+        return $this->resource->getConnection()->select()->from(
+            $this->resource->getTableName(self::TABLE),
+            ['kind', 'entity_id', 'mark']
+        );
+    }
+
+    /**
+     * The entries a select finds
+     *
+     * @param Select $select
+     * @return list<array{kind:string,entity_id:int,mark:int}>
+     */
+    private function entries(Select $select): array
+    {
+        $entries = [];
+        foreach ($this->resource->getConnection()->fetchAll($select) as $row) {
+            if (!is_array($row) || !is_string($row['kind'] ?? null)
+                || !is_numeric($row['entity_id'] ?? null) || !is_numeric($row['mark'] ?? null)
+            ) {
+                continue;
+            }
+            $entries[] = ['kind' => $row['kind'], 'entity_id' => (int) $row['entity_id'], 'mark' => (int) $row['mark']];
+        }
+
+        return $entries;
     }
 }

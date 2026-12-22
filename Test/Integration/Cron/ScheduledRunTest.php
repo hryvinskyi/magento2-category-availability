@@ -18,6 +18,7 @@ use Hryvinskyi\CategoryAvailability\Test\Integration\Fake\QueueingWhileCountingW
 use Hryvinskyi\CategoryAvailability\Test\Integration\Fake\RecordingListener;
 use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
 use Magento\Catalog\Test\Fixture\Product as ProductFixture;
+use Magento\Cron\Model\ConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\Indexer\IndexerRegistry;
@@ -36,6 +37,18 @@ use PHPUnit\Framework\TestCase;
 class ScheduledRunTest extends TestCase
 {
     private const QUEUE = 'hryvinskyi_category_availability_pending';
+
+    public function testTheRefreshCanRunBeforeMenuPublicationIndependentlyOfOtherJobs(): void
+    {
+        $config = $this->objectManager()->get(ConfigInterface::class);
+        self::assertInstanceOf(ConfigInterface::class, $config);
+        $group = $config->getJobs()['hryvinskyi_category_availability'] ?? [];
+        self::assertIsArray($group);
+        self::assertEqualsCanonicalizing([
+            'hryvinskyi_category_availability_refresh',
+            'hryvinskyi_category_availability_nightly',
+        ], array_keys($group));
+    }
 
     /**
      * @var RecordingListener the listener registered in the pool

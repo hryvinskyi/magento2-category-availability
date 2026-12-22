@@ -16,7 +16,7 @@ A category that was never counted reads as 0, 0 and no stock in the branch.
 
 ## What follows the catalogue
 
-Nothing is counted in the request that changed the catalogue. A change only queues what has to be counted again, and the scheduled job counts it.
+A change of the catalogue only queues what has to be counted again: one statement, on the connection of the change. The scheduled job counts what is queued. A module that shows the figures can also count what one request queued as soon as that request has answered (see *Count now*).
 
 | Trigger | What is queued |
 |---|---|
@@ -27,7 +27,7 @@ Nothing is counted in the request that changed the catalogue. A change only queu
 
 The cron job `hryvinskyi_category_availability_refresh` works through the queue. A figure follows a change within two runs of it. A run ends at once when another refresh is running or when nothing is queued, and writes nothing when no figure changed.
 
-**Cron must run.** While cron is down the figures stay as they were last counted: a category that ran out of stock still reads as in stock, and nobody is told.
+**Cron must run.** While cron is down, the figures follow only what a module counts with `RequestRecountInterface` and what `bin/magento hryvinskyi:category-availability:refresh` counts. The rest stay as they were last counted: a category that ran out of stock still reads as in stock, and nobody is told.
 
 The console command counts everything at once, and waits for a refresh already running to end:
 
@@ -74,19 +74,21 @@ None.
 | `hryvinskyi_category_availability_refresh` | `* * * * *` | Counts what is queued. |
 | `hryvinskyi_category_availability_nightly` | `17 3 * * *` | Queues a count of everything. |
 
-Both run in the cron group `default`.
+Both run in the cron group `hryvinskyi_category_availability`. The usual `bin/magento cron:run` includes it.
+If you run selected groups, schedule this group every minute after `index` and before `hryvinskyi_mega_menu`.
 
 ## Limits
 
-- **Figures lag by up to two cron runs** after a change.
-- **The count follows the platform's category index.** A product the index does not hold yet is not counted, so a catalogue whose indexers are not up to date is counted as the index says.
+- **Figures lag by up to two cron runs** after a change, unless the request that made it counts it (see *Count now*).
+- **The count follows the platform's category index.** A product the index does not hold yet is not counted, so a catalogue whose indexers are not up to date is counted as the index says. `RequestRecountInterface` brings the index up to date for the products the request changed. It does not do so for a category: with the indexers on **Update by Schedule**, products assigned on the category's own page are counted after the index cron has run.
 - **A queue of more than 1,000 products becomes one full count.** One count of a store view costs one query, which is cheaper than finding the categories of that many products.
 
 ## Registrations
 
 | Where | What |
 |---|---|
-| Preferences | `Api\CategoryAvailabilityInterface`, `Api\AvailabilityRefreshInterface`, `Api\Data\AvailabilityInterface`, `Api\Data\AvailabilityChangeInterface`, and the internal `Model\Data\AvailabilityFactoryInterface`. |
+| Preferences | `Api\CategoryAvailabilityInterface`, `Api\AvailabilityRefreshInterface`, `Api\RequestRecountInterface`, `Api\Data\AvailabilityInterface`, `Api\Data\AvailabilityChangeInterface`, and the internal `Model\Data\AvailabilityFactoryInterface` and `Model\Refresh\NamedRefreshInterface`. |
+| `Model\Refresh\ScheduledIndexes` | Argument `indexerIds`: the indexes `RequestRecountInterface` brings up to date before it counts, in this order: `cataloginventory_stock`, `catalog_product_category`. |
 | Pool `Hryvinskyi\CategoryAvailability\Model\ChangeListenerPool` | Argument `listeners`: empty here. Every module that wants to be told adds an item. |
 | Event `clean_cache_by_tags` | `Observer\QueueChangedCatalogue`. |
 | Event `store_add` | `Observer\QueueNewStoreView`. |
@@ -113,6 +115,13 @@ Every interface in `Api/` is `@api`, in the namespace `Hryvinskyi\CategoryAvaila
 ### Count now
 
 `AvailabilityRefreshInterface::refreshAll()` counts everything and answers the number of changes stored for each store view, keyed by store view id. It waits for a refresh already running to end. `refreshQueued()` counts what is queued and answers the number of changes stored; it ends at once when another refresh is running or nothing is queued. Both tell the listeners.
+
+`RequestRecountInterface::recount()` counts what the request in progress queued, and tells the listeners. Call it in a request in which a person changed something, after the answer was sent:
+
+- It brings the stock index and the index of a product's categories up to date for the products queued, when they are on **Update by Schedule**.
+- It counts up to 100 products and up to 100 categories. When one request queued more of a kind, that kind stays queued for the scheduled job. So do a count of everything and whatever other requests queued.
+- It waits up to 10 seconds for a refresh that is running. After that it counts nothing, and the entries stay queued.
+- A failure is thrown to the caller, and the entries stay queued.
 
 ### Be told of a change
 
